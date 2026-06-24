@@ -1,6 +1,7 @@
 {
   "name": "posts_app",
   "version": "0.1.0",
+  "author": "johnpauljebulan16-bit",
   "private": true,
   "scripts": {
     "dev": "next dev",

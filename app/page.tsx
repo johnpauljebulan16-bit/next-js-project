@@ -1,8 +1,11 @@
+export const dynamic = "force-dynamic";
+
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import prisma from "./lib/prisma";
+import { getPrismaClient } from "./lib/prisma";
 
 async function getPublishedPosts() {
+  const prisma = getPrismaClient();
   return prisma.post.findMany({
     where: { published: true },
     orderBy: { title: "asc" },
@@ -15,6 +18,7 @@ async function deletePost(formData: FormData) {
   const id = formData.get("id")?.toString();
   if (!id) throw new Error("Post id required");
 
+  const prisma = getPrismaClient();
   await prisma.post.delete({ where: { id } });
   redirect("/");
 }
@@ -24,44 +28,50 @@ export default async function HomePage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-6 py-10">
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.24em] text-zinc-500">Published posts</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-zinc-950 dark:text-white">Posts App</h1>
+      <section className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-[#111e44] via-[#0c1634] to-[#091228] p-10 shadow-[0_30px_80px_-40px_rgba(0,0,0,0.6)]">
+        <div className="absolute -left-16 top-10 h-40 w-40 rounded-full bg-[#7c3aed]/20 blur-3xl"></div>
+        <div className="absolute right-0 top-6 h-44 w-44 rounded-full bg-[#2563eb]/20 blur-3xl"></div>
+        <div className="relative text-white">
+          <p className="text-sm uppercase tracking-[0.32em] text-[#93c5fd]">Post Designer</p>
+          <h1 className="mt-4 max-w-3xl text-4xl font-semibold leading-tight text-white sm:text-5xl">
+            Build polished post designs with fast drafts and publish controls.
+          </h1>
+          <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-300 sm:text-base">
+            Manage your published posts and drafts in one beautiful editor. Save drafts, publish instantly, and keep your content workflow smooth.
+          </p>
         </div>
-        <Link
-          href="/posts/create"
-          className="inline-flex items-center justify-center rounded-full bg-zinc-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
-        >
-          Add Post
-        </Link>
-      </div>
+      </section>
 
-      {posts.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-zinc-300 bg-white p-16 text-center text-sm text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300">
-          No published posts found.
-        </div>
-      ) : (
-        <div className="grid gap-4">
-          {posts.map((post) => (
-            <article key={post.id} className="overflow-hidden rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm transition hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-950">
-              <h2 className="text-xl font-semibold text-zinc-950 dark:text-white">{post.title}</h2>
-              <p className="mt-3 max-w-2xl text-sm leading-7 text-zinc-600 dark:text-zinc-300">
-                {post.content ?? "No content provided."}
-              </p>
-              <form action={deletePost} className="mt-4">
+      <div className="mt-8 grid gap-6 lg:grid-cols-2">
+        {posts.length === 0 ? (
+          <div className="rounded-[1.75rem] border border-white/10 bg-[#0e1a34]/90 p-12 text-center shadow-[0_30px_60px_-30px_rgba(0,0,0,0.7)]">
+            <p className="text-lg font-semibold text-white">No published posts yet</p>
+            <p className="mt-3 text-sm leading-6 text-slate-300">Publish your first post now and showcase it on the home page.</p>
+          </div>
+        ) : (
+          posts.map((post) => (
+            <article key={post.id} className="overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#0e1a34]/90 p-7 shadow-[0_24px_64px_-32px_rgba(0,0,0,0.7)] transition hover:-translate-y-1 hover:border-[#4f46e5] hover:bg-[#111f44]/95">
+              <div className="space-y-4">
+                <div className="flex items-center gap-3 text-sm text-[#93c5fd]">
+                  <span className="inline-flex h-2.5 w-2.5 rounded-full bg-[#4f46e5]" />
+                  Published
+                </div>
+                <h2 className="text-2xl font-semibold text-white">{post.title}</h2>
+                <p className="text-sm leading-7 text-slate-300">{post.content ?? "No content provided."}</p>
+              </div>
+              <form action={deletePost} className="mt-6 flex justify-end">
                 <input type="hidden" name="id" value={post.id} />
                 <button
                   type="submit"
-                  className="rounded-md border border-zinc-200 bg-transparent px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-200"
+                  className="rounded-full border border-white/15 bg-white/5 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10"
                 >
                   Delete
                 </button>
               </form>
             </article>
-          ))}
-        </div>
-      )}
+          ))
+        )}
+      </div>
     </div>
   );
 }
