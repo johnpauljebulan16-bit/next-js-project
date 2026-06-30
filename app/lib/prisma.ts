@@ -1,65 +1,59 @@
+import "dotenv/config";
 import { PrismaClient } from "../generated/prisma/client";
 import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 
-let prisma: PrismaClient | undefined;
+type PostRecord = {
+  id: string;
+  title: string;
+  content: string | null;
+  published: boolean;
+};
 
-function createPrismaClient() {
+type CommentRecord = {
+  id: string;
+  content: string | null;
+  published: boolean;
+  postId: string | null;
+};
+
+type PrismaLikeClient = PrismaClient & {
+  post: {
+    findMany: (args?: { where?: Record<string, unknown>; orderBy?: Record<string, string> }) => Promise<PostRecord[]>;
+    create: (args: { data: Omit<PostRecord, "id"> }) => Promise<PostRecord>;
+    delete: (args: { where: { id: string } }) => Promise<PostRecord>;
+  };
+  comment: {
+    findMany: (args?: { where?: Record<string, unknown>; orderBy?: Record<string, string> }) => Promise<CommentRecord[]>;
+    create: (args: { data: Omit<CommentRecord, "id"> }) => Promise<CommentRecord>;
+  };
+};
+
+function createPrismaClient(): PrismaLikeClient {
   const databaseUrl = process.env.DATABASE_URL;
+  
   if (!databaseUrl) {
-    console.warn("DATABASE_URL is not set. Prisma will use an in-memory stub for development.");
-
-    const inMemoryPosts: Array<{ id: string; title: string; content: string | null; published: boolean }> = [];
-
-    return {
-      post: {
-        findMany: async ({ where }: { where?: { published?: boolean } } = {}) => {
-          if (!where || typeof where.published === "undefined") {
-            return inMemoryPosts as never;
-          }
-          return inMemoryPosts.filter((post) => post.published === where.published) as never;
-        },
-        create: async ({ data }: { data: any }) => {
-          const newPost = {
-            id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-            title: data.title,
-            content: data.content ?? null,
-            published: data.published ?? false,
-          };
-          inMemoryPosts.push(newPost);
-          return newPost as never;
-        },
-        update: async ({ where, data }: { where: any; data: any }) => {
-          const index = inMemoryPosts.findIndex((post) => post.id === where.id);
-          if (index === -1) {
-            throw new Error("Post not found");
-          }
-          inMemoryPosts[index] = {
-            ...inMemoryPosts[index],
-            ...data,
-          };
-          return inMemoryPosts[index] as never;
-        },
-        delete: async ({ where }: { where: any }) => {
-          const index = inMemoryPosts.findIndex((post) => post.id === where.id);
-          if (index === -1) {
-            throw new Error("Post not found");
-          }
-          const deleted = inMemoryPosts.splice(index, 1)[0];
-          return deleted as never;
-        },
-      },
-    } as unknown as PrismaClient;
+    console.error("DATABASE_URL is not set. Please configure your MySQL connection string in .env");
+    throw new Error("DATABASE_URL is not configured");
   }
 
-  return new PrismaClient({ adapter: new PrismaMariaDb(databaseUrl) });
+  try {
+    return new PrismaClient({
+      adapter: new PrismaMariaDb(databaseUrl),
+    }) as PrismaLikeClient;
+  } catch (error) {
+    console.error("Failed to initialize Prisma client:", error);
+    throw error;
+  }
 }
+
+let prisma: PrismaLikeClient | undefined;
 
 declare global {
   // eslint-disable-next-line no-var
-  var prismaGlobal: PrismaClient | undefined;
+  var prismaGlobal: PrismaLikeClient | undefined;
 }
 
-export function getPrismaClient() {
+export function getPrismaClient(): PrismaLikeClient {
   if (prisma) return prisma;
 
   prisma = globalThis.prismaGlobal ?? createPrismaClient();
